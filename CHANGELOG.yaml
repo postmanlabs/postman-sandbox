@@ -5,6 +5,8 @@ unreleased:
       `pm.run.on('start' | 'tick' | 'end', handler)`, `pm.run.stop(reason)` and
       `pm.run.metrics`, receives run events on `execution.run.event.<id>` and
       sends commands on `execution.run.command.<id>`
+    - >-
+      Added `RunMetrics` and `RunWindowMetrics` types for `pm.run.metrics`
 
 6.9.0:
   date: 2026-10-22
