@@ -160,10 +160,12 @@ declare function createPostmanRequire(fileCache: FileCache, scope: any): (...par
  * @param requireFn - requireFn
  * @param [options] - options
  * @param [options.disabledAPIs] - list of disabled APIs
+ * @param [options.run] - `pm.run` interface, set only for run-script executions
  */
 declare class Postman {
     constructor(execution: Execution, onRequest: (...params: any[]) => any, onSkipRequest: (...params: any[]) => any, onAssertion: (...params: any[]) => any, cookieStore: any, vault: Vault, datasets: (...params: any[]) => any, onRunRequest: (...params: any[]) => any, requireFn: (...params: any[]) => any, options?: {
         disabledAPIs?: String[];
+        run?: any;
     });
     /**
      * The pm.info object contains information pertaining to the script being executed.
@@ -217,6 +219,10 @@ declare class Postman {
      * Exposes handlers to control or access execution state
      */
     execution: Execution;
+    /**
+     * Run-level events and controls. Only available in a run script.
+     */
+    run: Run;
     /**
      * Imports a package in the script.
      * @param name - name of the module
@@ -444,6 +450,53 @@ declare class PostmanLegacyTestInterface extends PostmanLegacyInterface {
 }
 
 declare var SandboxGlobals: any;
+
+/**
+ * Keeps a run-script execution open for the length of a run. The host sends run events
+ * `(name, metrics, info)` on `execution.run.event.<id>` and receives `(cursor, command, payload)`
+ * on `execution.run.command.<id>`: `stop` from `pm.run.stop()` and `handled` once every handler
+ * for an event has settled. The execution completes after the `end` handlers settle.
+ * @param id - execution id
+ * @param bridge - uvm bridge
+ * @param timers - the execution's timers
+ * @param cursor - the execution cursor, sent back with every command
+ * @param onError - reports a handler error without ending the execution
+ * @param [options] - -
+ * @param [options.handlerTimeout] - ms an async handler may take before it is reported and skipped
+ */
+declare class RunScript {
+    constructor(id: string, bridge: any, timers: any, cursor: any, onError: (...params: any[]) => any, options?: {
+        handlerTimeout?: number;
+    });
+    /**
+     * @returns the `pm.run` interface
+     */
+    getInterface(): Run;
+}
+
+/**
+ * Run-level events and controls. Only available in a run script.
+ */
+declare interface Run {
+    /**
+     * Registers a handler for a run event. `start` fires once the load starts (metrics is null),
+     * `tick` every 10 seconds with the metrics for the run so far, and `end` once with the final
+     * metrics and `info.reason` (`completed` or `stopped`). `end` always fires.
+     * @param event - `start`, `tick` or `end`
+     * @param handler - called with `(metrics, info)`; may return a promise
+     * @returns - chainable
+     */
+    on(event: string, handler: (...params: any[]) => any): Run;
+    /**
+     * Asks the runner to stop the run. `end` still fires, with `info.reason` set to `stopped`.
+     * @param [reason] - shown with the stopped run
+     */
+    stop(reason?: string): void;
+    /**
+     * The metrics from the latest `tick` or `end`, or null before the first tick.
+     */
+    metrics: any;
+}
 
 /**
  * The set of timer function names. We use this array to define common behavior of all setters and clearer timer

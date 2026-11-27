@@ -1,4 +1,4 @@
-// Type definitions for postman-sandbox 6.7.4
+// Type definitions for postman-sandbox 6.9.0
 // Project: https://github.com/postmanlabs/postman-sandbox
 // Definitions by: PostmanLabs
 // Definitions: https://github.com/DefinitelyTyped/DefinitelyTyped
@@ -121,10 +121,12 @@ declare var cheerio;
  * @param requireFn - requireFn
  * @param [options] - options
  * @param [options.disabledAPIs] - list of disabled APIs
+ * @param [options.run] - `pm.run` interface, set only for run-script executions
  */
 declare class Postman {
     constructor(execution: Execution, onRequest: (...params: any[]) => any, onSkipRequest: (...params: any[]) => any, onAssertion: (...params: any[]) => any, cookieStore: any, vault: Vault, datasets: (...params: any[]) => any, onRunRequest: (...params: any[]) => any, requireFn: (...params: any[]) => any, options?: {
         disabledAPIs?: string[];
+        run?: any;
     });
     /**
      * The pm.info object contains information pertaining to the script being executed.

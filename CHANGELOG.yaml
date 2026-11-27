@@ -1,3 +1,11 @@
+unreleased:
+  new features:
+    - >-
+      Added the `runScript` execute option: a long-lived execution that exposes
+      `pm.run.on('start' | 'tick' | 'end', handler)`, `pm.run.stop(reason)` and
+      `pm.run.metrics`, receives run events on `execution.run.event.<id>` and
+      sends commands on `execution.run.command.<id>`
+
 6.9.0:
   date: 2026-10-22
   new features:
