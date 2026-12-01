@@ -2,11 +2,12 @@ unreleased:
   new features:
     - >-
       Added the `runScript` execute option: a long-lived execution that exposes
-      `pm.run.on('start' | 'tick' | 'end', handler)`, `pm.run.stop(reason)` and
-      `pm.run.metrics`, receives run events on `execution.run.event.<id>` and
+      `pm.<namespace>.on(event, handler)`, `pm.<namespace>.stop(reason)` and
+      `pm.<namespace>.metrics` under the namespace, events and stop permission
+      the host passes, receives run events on `execution.run.event.<id>` and
       sends commands on `execution.run.command.<id>`
     - >-
-      Added `RunMetrics` and `RunWindowMetrics` types for `pm.run.metrics`
+      Added `RunMetrics` and `RunWindowMetrics` types for run-script metrics
 
 6.9.0:
   date: 2026-10-22

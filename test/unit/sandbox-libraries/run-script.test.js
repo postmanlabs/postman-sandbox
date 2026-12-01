@@ -1,6 +1,7 @@
-describe('sandbox library - pm.run', function () {
+describe('sandbox library - run script namespace', function () {
     this.timeout(1000 * 60);
     var Sandbox = require('../../../'),
+        PERF = { namespace: 'performance', events: ['start', 'tick', 'end'], stop: true },
         context;
 
     beforeEach(function (done) {
@@ -39,7 +40,7 @@ describe('sandbox library - pm.run', function () {
             errors.push(err.message);
         });
 
-        context.execute(code, Object.assign({ id: id, runScript: {} }, options), function (err, execution) {
+        context.execute(code, Object.assign({ id: id, runScript: PERF }, options), function (err, execution) {
             done(err, { commands, assertions, errors, execution });
         });
 
@@ -49,8 +50,8 @@ describe('sandbox library - pm.run', function () {
 
     it('should not be available outside a run script', function (done) {
         context.execute(`
-            pm.test('no pm.run', function () {
-                pm.expect(pm.run).to.be.undefined;
+            pm.test('no run namespace', function () {
+                pm.expect(pm.performance).to.be.undefined;
             });
         `, {}, function (err) {
             done(err);
@@ -63,18 +64,18 @@ describe('sandbox library - pm.run', function () {
 
     it('should keep the execution open until end and run every handler', function (done) {
         run(`
-            pm.run.on('start', function (m, info) {
+            pm.performance.on('start', function (m, info) {
                 pm.test('start', function () {
                     pm.expect(m).to.be.null;
                     pm.expect(info.vus).to.equal(5);
                 });
             });
-            pm.run.on('tick', function (m) {
+            pm.performance.on('tick', function (m) {
                 pm.test('tick sees m', function () {
-                    pm.expect(m.responseTime.p95).to.equal(pm.run.metrics.responseTime.p95);
+                    pm.expect(m.responseTime.p95).to.equal(pm.performance.metrics.responseTime.p95);
                 });
             });
-            pm.run.on('end', async function (m, info) {
+            pm.performance.on('end', async function (m, info) {
                 await new Promise(function (resolve) { setTimeout(resolve, 10); });
                 pm.test('end', function () {
                     pm.expect(info.reason).to.equal('completed');
@@ -100,8 +101,8 @@ describe('sandbox library - pm.run', function () {
 
     it('should send stop with its reason', function (done) {
         run(`
-            pm.run.on('tick', function (m) {
-                m.errorRate > 20 && pm.run.stop('error rate above 20%');
+            pm.performance.on('tick', function (m) {
+                m.errorRate > 20 && pm.performance.stop('error rate above 20%');
             });
         `, [['tick', { errorRate: 25 }], ['end', { errorRate: 25 }, { reason: 'stopped' }]], {}, function (err, res) {
             if (err) { return done(err); }
@@ -113,8 +114,8 @@ describe('sandbox library - pm.run', function () {
 
     it('should report a handler error and keep the execution open', function (done) {
         run(`
-            pm.run.on('tick', function () { throw new Error('boom'); });
-            pm.run.on('end', function () { pm.test('end ran', function () {}); });
+            pm.performance.on('tick', function () { throw new Error('boom'); });
+            pm.performance.on('end', function () { pm.test('end ran', function () {}); });
         `, [['tick', {}], ['end', {}, { reason: 'completed' }]], {}, function (err, res) {
             if (err) { return done(err); }
 
@@ -126,12 +127,12 @@ describe('sandbox library - pm.run', function () {
 
     it('should cut off an async handler after handlerTimeout and still handle the event', function (done) {
         run(`
-            pm.run.on('tick', function () { return new Promise(function () {}); });
-        `, [['tick', {}], ['end', {}, { reason: 'completed' }]], { runScript: { handlerTimeout: 50 } },
+            pm.performance.on('tick', function () { return new Promise(function () {}); });
+        `, [['tick', {}], ['end', {}, { reason: 'completed' }]], { runScript: Object.assign({ handlerTimeout: 50 }, PERF) },
         function (err, res) {
             if (err) { return done(err); }
 
-            expect(res.errors).to.eql(['pm.run: "tick" handler did not finish within 50 ms']);
+            expect(res.errors).to.eql(['pm.performance: "tick" handler did not finish within 50 ms']);
             expect(res.commands.map(function (c) { return c[1].event; })).to.eql(['tick', 'end']);
             done();
         });
@@ -140,18 +141,61 @@ describe('sandbox library - pm.run', function () {
     it('should complete on end even if the script left an interval running', function (done) {
         run(`
             setInterval(function () {}, 5);
-            pm.run.on('end', function () {});
+            pm.performance.on('end', function () {});
         `, [['end', {}, { reason: 'completed' }]], {}, done);
     });
 
     it('should reject unknown events', function (done) {
         context.on('execution.error', function (cursor, err) {
-            expect(err.message).to.equal('pm.run.on: unknown event "tock", expected one of start,tick,end');
+            expect(err.message).to.equal('pm.performance.on: unknown event "tock", expected one of start, tick, end');
         });
 
-        context.execute(`pm.run.on('tock', function () {});`, { runScript: {} }, function (err) {
+        context.execute(`pm.performance.on('tock', function () {});`, { runScript: PERF }, function (err) {
             expect(err).to.have.property('message').that.includes('unknown event');
             done();
         });
+    });
+
+    it('should expose only the namespace the host names, with its events', function (done) {
+        var errors = [];
+
+        context.on('execution.error', function (cursor, err) { errors.push(err.message); });
+        context.on('execution.assertion', function (cursor, results) {
+            expect(results[0]).to.include({ name: 'only collectionRun', passed: true });
+        });
+
+        context.execute(`
+            pm.test('only collectionRun', function () {
+                pm.expect(pm.collectionRun).to.be.an('object');
+                pm.expect(pm.performance).to.be.undefined;
+                pm.expect(pm.run).to.be.undefined;
+            });
+            pm.collectionRun.on('tick', function () {});
+        `, { runScript: { namespace: 'collectionRun', events: ['start', 'end'] } }, function () {
+            expect(errors).to.eql(['pm.collectionRun.on: unknown event "tick", expected one of start, end']);
+            done();
+        });
+    });
+
+    it('should refuse stop when the host does not allow it', function (done) {
+        context.on('execution.error', function (cursor, err) {
+            expect(err.message).to.equal('pm.collectionRun.stop: this run can\'t be stopped from a run script');
+        });
+
+        context.execute(`pm.collectionRun.stop('no');`,
+            { runScript: { namespace: 'collectionRun', events: ['start', 'end'] } }, function (err) {
+                expect(err).to.have.property('message').that.includes('stop');
+                done();
+            });
+    });
+
+    it('should never replace an existing pm API', function (done) {
+        context.on('execution.assertion', function (cursor, results) {
+            expect(results[0]).to.include({ passed: true });
+        });
+
+        context.execute(`
+            pm.test('pm.info untouched', function () { pm.expect(pm.info.on).to.be.undefined; });
+        `, { runScript: { namespace: 'info', events: ['end'] } }, done);
     });
 });
