@@ -29,9 +29,10 @@ describe('sandbox library - run script namespace', function () {
                 event && context.dispatch('execution.run.event.' + id, event[0], event[1], event[2]);
             };
 
+        // the first event goes out once the top level has run
         context.on('execution.run.command.' + id, function (cursor, name, payload) {
-            commands.push([name, payload]);
-            name === 'handled' && next();
+            name !== 'loaded' && commands.push([name, payload]);
+            (name === 'handled' || name === 'loaded') && next();
         });
         context.on('execution.assertion', function (cursor, results) {
             assertions = assertions.concat(results);
@@ -44,8 +45,6 @@ describe('sandbox library - run script namespace', function () {
             done(err, { commands, assertions, errors, execution });
         });
 
-        // let the top level register its handlers first
-        setTimeout(next, 50);
     }
 
     it('should not be available outside a run script', function (done) {
@@ -143,6 +142,25 @@ describe('sandbox library - run script namespace', function () {
             setInterval(function () {}, 5);
             pm.performance.on('end', function () {});
         `, [['end', {}, { reason: 'completed' }]], {}, done);
+    });
+
+    it('should send loaded after the top level and its errors', function (done) {
+        var seen = [];
+
+        context.on('execution.error', function (cursor, err) { seen.push('error: ' + err.message); });
+        context.on('execution.run.command.run-script', function (cursor, name) {
+            seen.push(name);
+            name === 'loaded' && context.dispatch('execution.run.event.run-script', 'end', {}, { reason: 'completed' });
+        });
+
+        context.execute(`
+            pm.performance.on('end', function () {});
+            await new Promise(function (resolve) { setTimeout(resolve, 20); });
+            throw new Error('late top-level error');
+        `, { id: 'run-script', runScript: PERF }, function () {
+            expect(seen.slice(0, 2)).to.eql(['error: late top-level error', 'loaded']);
+            done();
+        });
     });
 
     it('should reject unknown events', function (done) {
