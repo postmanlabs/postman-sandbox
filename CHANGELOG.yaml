@@ -2,12 +2,12 @@ unreleased:
   new features:
     - >-
       Added the `runScript` execute option: a long-lived execution that exposes
-      `pm.<namespace>.on(event, handler)`, `pm.<namespace>.stop(reason)` and
-      `pm.<namespace>.metrics` under the namespace, events and stop permission
-      the host passes, receives run events on `execution.run.event.<id>` and
-      sends commands on `execution.run.command.<id>`
-    - >-
-      Added `RunMetrics` and `RunWindowMetrics` types for run-script metrics
+      `pm.<namespace>.on(event, handler)` and `pm.<namespace>.stop(reason)`
+      under the namespace, events and stop permission the host passes, receives
+      run events on `execution.run.event.<id>` and sends commands on
+      `execution.run.command.<id>`. A run script never gets `pm.sendRequest`,
+      `pm.execution`, `pm.cookies`, `pm.vault`, `pm.datasets`, `pm.visualizer`,
+      `require` or the legacy APIs
 
 6.9.0:
   date: 2026-10-22

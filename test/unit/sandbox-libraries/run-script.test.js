@@ -72,7 +72,7 @@ describe('sandbox library - run script namespace', function () {
             });
             pm.performance.on('tick', function (m) {
                 pm.test('tick sees m', function () {
-                    pm.expect(m.responseTime.p95).to.equal(pm.performance.metrics.responseTime.p95);
+                    pm.expect(m.responseTime.p95).to.be.above(0);
                 });
             });
             pm.performance.on('end', async function (m, info) {
@@ -187,6 +187,60 @@ describe('sandbox library - run script namespace', function () {
                 expect(err).to.have.property('message').that.includes('stop');
                 done();
             });
+    });
+
+    it('should give no metrics getter, only m in the handler', function (done) {
+        context.on('execution.assertion', function (cursor, results) {
+            expect(results[0]).to.include({ name: 'no metrics', passed: true });
+        });
+
+        context.execute(`
+            pm.test('no metrics', function () { pm.expect(pm.performance.metrics).to.be.undefined; });
+        `, { runScript: PERF }, done);
+    });
+
+    it('should disable the APIs a run script never gets, whatever the host passes', function (done) {
+        var results = [];
+
+        context.on('execution.assertion', function (cursor, assertions) {
+            results = results.concat(assertions);
+        });
+
+        context.execute(`
+            pm.test('no request, cookies, secrets or data APIs', function () {
+                ['sendRequest', 'execution', 'cookies', 'vault', 'datasets', 'visualizer', 'require']
+                    .forEach(function (name) { pm.expect(pm[name], name).to.be.undefined; });
+            });
+            pm.test('no global require', function () { pm.expect(typeof require).to.equal('undefined'); });
+            pm.test('no legacy APIs', function () {
+                pm.expect(typeof postman).to.equal('undefined');
+                pm.expect(typeof tests).to.equal('undefined');
+                pm.expect(typeof responseBody).to.equal('undefined');
+            });
+        `, { runScript: PERF, disableLegacyAPIs: false }, function (err) {
+            if (err) { return done(err); }
+
+            expect(results.map(function (a) { return [a.name, a.passed, a.error ? a.error.message : null]; })).to.eql([
+                ['no request, cookies, secrets or data APIs', true, null],
+                ['no global require', true, null],
+                ['no legacy APIs', true, null]
+            ]);
+            done();
+        });
+    });
+
+    it('should leave the APIs alone outside a run script', function (done) {
+        context.on('execution.assertion', function (cursor, results) {
+            expect(results[0]).to.include({ name: 'apis', passed: true });
+        });
+
+        context.execute(`
+            pm.test('apis', function () {
+                pm.expect(pm.sendRequest).to.be.a('function');
+                pm.expect(pm.cookies).to.be.an('object');
+                pm.expect(typeof require).to.equal('function');
+            });
+        `, {}, done);
     });
 
     it('should never replace an existing pm API', function (done) {

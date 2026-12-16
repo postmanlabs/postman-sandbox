@@ -448,63 +448,6 @@ declare class PostmanLegacyTestInterface extends PostmanLegacyInterface {
 declare var SandboxGlobals: any;
 
 /**
- * Metrics for one span of a run. A value is null when there were no requests to measure.
- * @property responseTime - response times, in ms
- * @property responseTime.average - mean
- * @property responseTime.p90 - 90th percentile
- * @property responseTime.p95 - 95th percentile
- * @property responseTime.p99 - 99th percentile
- * @property throughput - requests per second
- * @property errorRate - % of requests that failed to complete (connection, timeout or script errors)
- * @property testFailures - request test failures
- * @property testFailures.percentage - % of requests with at least one failed test
- */
-declare type RunWindowMetrics = {
-    responseTime: {
-        average: number;
-        p90: number;
-        p95: number;
-        p99: number;
-    };
-    throughput: number;
-    errorRate: number;
-    testFailures: {
-        percentage: number;
-    };
-};
-
-/**
- * Metrics a `tick` or `end` event carries: the run so far, its request count, and `window`, the last tick
- * interval alone (on `end`, the run's last 10 seconds).
- * @property responseTime - response times, in ms
- * @property responseTime.average - mean
- * @property responseTime.p90 - 90th percentile
- * @property responseTime.p95 - 95th percentile
- * @property responseTime.p99 - 99th percentile
- * @property throughput - requests per second
- * @property errorRate - % of requests that failed to complete (connection, timeout or script errors)
- * @property testFailures - request test failures
- * @property testFailures.percentage - % of requests with at least one failed test
- * @property requests - requests so far
- * @property window - the same metrics for the last tick interval only
- */
-declare type RunMetrics = {
-    responseTime: {
-        average: number;
-        p90: number;
-        p95: number;
-        p99: number;
-    };
-    throughput: number;
-    errorRate: number;
-    testFailures: {
-        percentage: number;
-    };
-    requests: number;
-    window: RunWindowMetrics;
-};
-
-/**
  * Keeps a run-script execution open for the length of a run. The host sends run events
  * `(name, metrics, info)` on `execution.run.event.<id>` and receives `(cursor, command, payload)`
  * on `execution.run.command.<id>`: `stop` from `pm.<namespace>.stop()` and `handled` once every handler
@@ -536,6 +479,10 @@ declare class RunScript {
      * @returns the `pm.<namespace>` interface
      */
     getInterface(): Run;
+    /**
+     * The `pm` APIs a run script never gets, whatever the host passes.
+     */
+    static DISABLED_APIS: String[];
 }
 
 /**
@@ -556,10 +503,6 @@ declare interface Run {
      * @param [reason] - shown with the stopped run
      */
     stop(reason?: string): void;
-    /**
-     * The metrics from the latest `tick` or `end`, or null before the first tick.
-     */
-    metrics: RunMetrics;
 }
 
 /**
