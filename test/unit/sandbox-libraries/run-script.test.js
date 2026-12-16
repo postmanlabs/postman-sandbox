@@ -41,10 +41,9 @@ describe('sandbox library - run script namespace', function () {
             errors.push(err.message);
         });
 
-        context.execute(code, Object.assign({ id: id, runScript: PERF }, options), function (err, execution) {
+        context.execute(code, { id: id, runScript: PERF, ...options }, function (err, execution) {
             done(err, { commands, assertions, errors, execution });
         });
-
     }
 
     it('should not be available outside a run script', function (done) {
@@ -127,7 +126,7 @@ describe('sandbox library - run script namespace', function () {
     it('should cut off an async handler after handlerTimeout and still handle the event', function (done) {
         run(`
             pm.performance.on('tick', function () { return new Promise(function () {}); });
-        `, [['tick', {}], ['end', {}, { reason: 'completed' }]], { runScript: Object.assign({ handlerTimeout: 50 }, PERF) },
+        `, [['tick', {}], ['end', {}, { reason: 'completed' }]], { runScript: { handlerTimeout: 50, ...PERF } },
         function (err, res) {
             if (err) { return done(err); }
 
@@ -168,7 +167,7 @@ describe('sandbox library - run script namespace', function () {
             expect(err.message).to.equal('pm.performance.on: unknown event "tock", expected one of start, tick, end');
         });
 
-        context.execute(`pm.performance.on('tock', function () {});`, { runScript: PERF }, function (err) {
+        context.execute('pm.performance.on(\'tock\', function () {});', { runScript: PERF }, function (err) {
             expect(err).to.have.property('message').that.includes('unknown event');
             done();
         });
@@ -200,7 +199,7 @@ describe('sandbox library - run script namespace', function () {
             expect(err.message).to.equal('pm.collectionRun.stop: this run can\'t be stopped from a run script');
         });
 
-        context.execute(`pm.collectionRun.stop('no');`,
+        context.execute('pm.collectionRun.stop(\'no\');',
             { runScript: { namespace: 'collectionRun', events: ['start', 'end'] } }, function (err) {
                 expect(err).to.have.property('message').that.includes('stop');
                 done();
